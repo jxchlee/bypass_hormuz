@@ -127,7 +127,7 @@ window.addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   keys[k] = true;
   if (k === ' ' && gameState === 'start') startGame();
-  if (k === 'r' && (gameState === 'dead' || gameState === 'win')) startGame();
+  if (k === 'r' && (gameState === 'dead' || gameState === 'win' || gameState === 'playing')) startGame();
   if ([' ', 'w', 's', 'a', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
 });
 window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
