@@ -1,5 +1,48 @@
 'use strict';
 
+// ── Supabase ──────────────────────────────────────────────────────────────────
+const SUPABASE_URL = 'https://gpfbiornyvdfdkdcuvvy.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_PY8v6a2hGlr_JtAQvyN_tA_dUUQ-yWh';
+
+let leaderboard = { allTime: [], thisWeek: [], today: [] };
+
+async function fetchLeaderboard() {
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
+  const weekDay = now.getDay() === 0 ? 6 : now.getDay() - 1;
+  const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - weekDay).toISOString();
+
+  const headers = { 'apikey': SUPABASE_KEY };
+  const base = `${SUPABASE_URL}/rest/v1/scores?select=name,time_sec&order=time_sec.asc&limit=10`;
+
+  const [allTime, thisWeek, today] = await Promise.all([
+    fetch(base, { headers }).then(r => r.json()),
+    fetch(`${base}&created_at=gte.${weekStart}`, { headers }).then(r => r.json()),
+    fetch(`${base}&created_at=gte.${todayStart}`, { headers }).then(r => r.json()),
+  ]);
+
+  leaderboard = {
+    allTime:  Array.isArray(allTime)  ? allTime  : [],
+    thisWeek: Array.isArray(thisWeek) ? thisWeek : [],
+    today:    Array.isArray(today)    ? today    : [],
+  };
+}
+
+async function saveScore(name, timeSec) {
+  await fetch(`${SUPABASE_URL}/rest/v1/scores`, {
+    method: 'POST',
+    headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, time_sec: timeSec }),
+  });
+  await fetchLeaderboard();
+}
+
+async function handleWin() {
+  await fetchLeaderboard();
+  const name = prompt('Passage complete! Enter your name for the leaderboard:');
+  if (name && name.trim()) await saveScore(name.trim(), elapsed);
+}
+
 // ── Canvas ───────────────────────────────────────────────────────────────────
 const canvas = document.getElementById('c');
 const ctx    = canvas.getContext('2d');
@@ -143,6 +186,7 @@ function update(dt) {
     if (ship.x > 8500) {
       if (!best || elapsed < best) best = elapsed;
       gameState = 'win';
+      handleWin();
       return;
     }
   }
@@ -682,22 +726,59 @@ function drawOverlay(type) {
 
   } else if (type === 'win') {
     ctx.fillStyle = '#33ff99';
-    ctx.font = 'bold 58px sans-serif';
-    ctx.fillText('Passage Complete!', cx, cy - 60);
+    ctx.font = 'bold 52px sans-serif';
+    ctx.fillText('Passage Complete!', cx, cy - 195);
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '26px sans-serif';
-    ctx.fillText(`Time: ${elapsed.toFixed(1)}s`, cx, cy);
+    ctx.font = '24px sans-serif';
+    ctx.fillText(`Your Time: ${elapsed.toFixed(1)}s`, cx, cy - 155);
 
-    if (best) {
+    const cols = [
+      { label: '🏆 All-time',  data: leaderboard.allTime,  x: cx - 310 },
+      { label: '📅 This Week', data: leaderboard.thisWeek, x: cx },
+      { label: '☀️ Today',      data: leaderboard.today,    x: cx + 310 },
+    ];
+
+    cols.forEach(({ label, data, x }) => {
+      ctx.textAlign = 'center';
       ctx.fillStyle = '#ffd700';
-      ctx.font = '22px sans-serif';
-      ctx.fillText(`Best: ${best.toFixed(1)}s`, cx, cy + 40);
-    }
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText(label, x, cy - 115);
 
+      ctx.strokeStyle = 'rgba(255,215,0,0.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x - 130, cy - 102);
+      ctx.lineTo(x + 130, cy - 102);
+      ctx.stroke();
+
+      for (let i = 0; i < 10; i++) {
+        const y = cy - 80 + i * 26;
+        const entry = data[i];
+        const isFirst = i === 0;
+
+        ctx.font = `${isFirst ? 'bold ' : ''}14px monospace`;
+        ctx.fillStyle = isFirst ? '#ffd700' : '#aabbcc';
+
+        ctx.textAlign = 'right';
+        ctx.fillText(`${i + 1}.`, x - 95, y);
+
+        ctx.textAlign = 'left';
+        if (entry) {
+          ctx.fillText(entry.name.substring(0, 10), x - 85, y);
+          ctx.textAlign = 'right';
+          ctx.fillText(`${entry.time_sec.toFixed(1)}s`, x + 130, y);
+        } else {
+          ctx.fillStyle = 'rgba(170,187,204,0.3)';
+          ctx.fillText('—', x - 85, y);
+        }
+      }
+    });
+
+    ctx.textAlign = 'center';
     ctx.fillStyle = '#33ff99';
-    ctx.font = 'bold 28px sans-serif';
-    ctx.fillText('[ R ] Play Again', cx, cy + 100);
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillText('[ R ] Play Again', cx, cy + 195);
   }
 }
 
