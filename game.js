@@ -46,6 +46,7 @@ async function handleWin() {
 // ── Canvas ───────────────────────────────────────────────────────────────────
 const canvas = document.getElementById('c');
 const ctx    = canvas.getContext('2d');
+const ghLink = document.getElementById('gh-link');
 
 function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
 resize();
@@ -358,6 +359,15 @@ function draw(ts) {
   if      (gameState === 'start') drawOverlay('start');
   else if (gameState === 'dead')  drawOverlay('dead');
   else if (gameState === 'win')   drawOverlay('win');
+
+  const cy = canvas.height / 2;
+  if (gameState === 'win') {
+    ghLink.style.display = 'flex';
+    ghLink.style.left    = `${canvas.width / 2}px`;
+    ghLink.style.top     = `${cy + 230}px`;
+  } else {
+    ghLink.style.display = 'none';
+  }
 }
 
 function drawSea(ts) {
